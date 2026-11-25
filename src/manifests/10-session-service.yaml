@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: session-service
+spec:
+  selector:
+    app: session-service
+  ports:
+  - port: 8081
+    targetPort: session-port
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: session-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: session-service
+  template:
+    metadata:
+      labels:
+        app: session-service
+    spec:
+      containers:
+      - name: session-service
+        image: shanteve/session-service:1.0
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "400Mi"
+            cpu: "400m"
+        ports:
+          - name: session-port
+            containerPort: 8081
+        env:
+          - name: POSTGRES_USER
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: POSTGRES_USER
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: POSTGRES_PASSWORD
+          - name: RABBIT_MQ_USER
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: RABBIT_MQ_USER
+          - name: RABBIT_MQ_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: RABBIT_MQ_PASSWORD
+        envFrom:
+          - configMapRef:
+              name: app-config
+        startupProbe:
+          tcpSocket:
+            port: session-port
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 10
+        livenessProbe:
+          tcpSocket:
+            port: session-port
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 3

@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hotel-service
+spec:
+  selector:
+    app: hotel-service
+  ports:
+  - port: 8082
+    targetPort: hotel-port
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hotel-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hotel-service
+  template:
+    metadata:
+      labels:
+        app: hotel-service
+    spec:
+      containers:
+      - name: hotel-service
+        image: shanteve/hotel-service:1.0
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "400Mi"
+            cpu: "400m"
+        ports:
+          - name: hotel-port
+            containerPort: 8082
+        env:
+          - name: POSTGRES_USER
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: POSTGRES_USER
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: POSTGRES_PASSWORD
+          - name: RABBIT_MQ_USER
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: RABBIT_MQ_USER
+          - name: RABBIT_MQ_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: RABBIT_MQ_PASSWORD
+        envFrom:
+          - configMapRef:
+              name: app-config
+        startupProbe:
+          tcpSocket:
+            port: hotel-port
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 10
+        livenessProbe:
+          tcpSocket:
+            port: hotel-port
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 3

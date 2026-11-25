@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: shanteve-cert
+  namespace: default
+spec:
+  secretName: shanteve-tls-secret
+  duration: 2160h
+  renewBefore: 360h
+  commonName: "*.shanteve.com"
+  dnsNames:
+    - "*.shanteve.com"
+    - "shanteve.com"
+  issuerRef:
+    name: selfsigned-cluster-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
