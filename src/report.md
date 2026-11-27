@@ -58,7 +58,7 @@ end
 
 4. Установить Ingress Controller Nginx вместо стандартного. Ты можешь использовать официальный файл манифеста Ingress контроллера на базе Nginx, доступный на GitHub.
 
-- Вообще на данный момент лучше не использовать community nginx, т.к. Kubernetes официально объявил о прекращении поддержки Community Ingress NGINX в марте 2026 года. Однако есть официальный контроллер от компании разрабатывающей NIGNX - F5 NGINX Ingress Controller. Я устанавил именного этого Ingress контроллер через Helm. В РЕАЛЬНОМ ПРОЕКТЕ я бы использовал HAProxy из-за ограничений в бесплатной версии nginx.
+- Вообще на данный момент лучше не использовать community nginx, т.к. Kubernetes официально объявил о прекращении поддержки Community Ingress NGINX в марте 2026 года. Однако есть официальный контроллер от компании разрабатывающей NIGNX - F5 NGINX Ingress Controller. Я установил именного этого Ingress контроллер через Helm. В РЕАЛЬНОМ ПРОЕКТЕ я бы использовал HAProxy из-за ограничений в бесплатной версии nginx.
 Установка и проверка что все компоненты верно запустились
 ![alt text](images/part_4/image.png)
 
@@ -79,3 +79,12 @@ end
 9. Запустить функциональные тесты Postman и удостовериться в работоспособности приложения.
 
 10. Установить и запустить Prometheus Operator для сбора метрик в системе. Продемонстрировать в отчете результат выполнения команды `kubectl get pods -n monitoring`.
+- Установка kube-prometheus-stack через helm
+![alt text](images/part_10/image.png)
+![alt text](<images/part_10/image copy.png>)
+
+- Вывод результата команды `kubectl get pods -n monitoring`
+![alt text](<images/part_10/image copy 3.png>)
+
+- Проверка того, что Grafana точно работает верно
+![alt text](<images/part_10/image copy 2.png>)
