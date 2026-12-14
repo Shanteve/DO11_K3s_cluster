@@ -1,59 +1,178 @@
-# Advanced Kubernetes
+# DO11_AdvK8s — развёртывание многоузлового Kubernetes-кластера
 
-💡 [Tap here](https://new.oprosso.net/p/4cb31ec3f47a4596bc758ea1861fb624) **to leave your feedback on the project**. It's anonymous and will help our team make your educational experience better. We recommend completing the survey immediately after the project.
+Учебный DevOps-проект Школы 21, посвящённый развёртыванию и администрированию Kubernetes-кластера на базе K3s. В рамках проекта микросервисное приложение из [DO10_Kubernetes](https://github.com/Shanteve/DO10_Kubernetes) перенесено из Minikube в кластер на трёх виртуальных машинах.
 
-## Contents
+> [Задание School 21](README_RUS.md) · [Подробный отчёт с командами и скриншотами](src/report.md)
 
-1. [Chapter I](#chapter-i) 
-2. [Chapter II](#chapter-ii) \
-   2.1. [Deploying your own k3s cluster](#part-1-deploying-your-own-k3s-cluster) \
+## Используемые технологии
 
-## Instructions
+Kubernetes (K3s), Helm, Vagrant, VirtualBox, Ubuntu 24.04, F5 NGINX Ingress Controller, cert-manager, PostgreSQL, RabbitMQ, Prometheus, Grafana, Postman.
 
-How to learn at “School 21”:
+## Что реализовано
 
-- Here, you’ll find a unique learning experience with a lot of freedom. You’re given a task and left to find your own way to solve it, using whatever resources work best for you — whether that’s the Internet or AI tools like GigaChat. Just be mindful of information quality: verify, think critically, analyze, and compare.
-- Peer-to-peer (P2P) learning is the exchange of knowledge and experience with peers, where everyone acts as both mentor and student. This approach allows you to gain a deeper understanding of the material by learning from one another.
-- Feel free to ask for help: around you are peers who are also navigating this path for the first time. Share your own experience and ideas with others.  Join Rocket.Chat to stay updated with the latest community announcements. 
-- Your learning is meaningless if you just copy someone else’s solutions. When receiving help from others, always make sure you fully understand the “why”, “how”, and “purpose” behind the solution. Don’t be afraid to make mistakes. 
-- Does the task seem impossible? Take a break, get some fresh air and clear your mind — this has helped many people. Maybe after that, the solution will come to you naturally.
-- The learning process is just as important as the result. It’s not just about completing the task — it’s about understanding HOW to solve it. 
+- Подготовка трёх виртуальных машин с помощью Vagrant и VirtualBox: одна control-plane и две worker-ноды.
+- Развёртывание K3s без встроенного Traefik и настройка удалённого управления через kubectl.
+- Установка F5 NGINX Ingress Controller через Helm и маршрутизация HTTP/HTTPS-трафика через Ingress.
+- Настройка cert-manager, ресурсов ClusterIssuer и Certificate для выпуска самоподписанного TLS-сертификата.
+- Развёртывание семи микросервисов, PostgreSQL и RabbitMQ с использованием Kubernetes-манифестов.
+- Настройка постоянного хранилища PostgreSQL с помощью PV и PVC.
+- Развёртывание стека мониторинга kube-prometheus-stack (Prometheus Operator, Prometheus, Grafana).
+- Функциональное тестирование API с помощью Postman.
 
-How to work with the project:
+## Структура проекта
 
-- Before starting, clone the project from GitLab into a repository with the same name.
-- All files should be created inside the _src/_ folder of the cloned repository.
-- After cloning the project, create a _develop_ branch and do all your development there. Then, push the _develop_ branch to GitLab.
-- Your directory should not contain any files other than those specified in the assignments.
+```text
+src/
+├── Vagrantfile                         # Конфигурация виртуальных машин
+├── manifests/                          # Манифесты приложения
+├── new_manifests/                      # Ingress и TLS-сертификаты
+├── services/                           # Исходный код микросервисов
+├── images/                             # Скриншоты выполнения
+├── application_tests.postman_collection.json
+└── report.md                           # Отчёт о выполнении проекта
+```
 
-## Chapter I
+## Архитектура
 
-Besides Docker Swarm, there are many other orchestration tools. One of the most popular is Kubernetes, a tool developed by Google. Kubernetes' main difference is its higher complexity and scale. Kubernetes is intended for more serious applications with a large number of services and complex interactions. It also has a number of additional built-in tools, such as an internal monitoring system.
+```mermaid
+flowchart TD
+    Client[Client / Postman] -->|HTTPS| Ingress[F5 NGINX Ingress Controller]
+    CM[cert-manager] -. TLS .-> Ingress
+    subgraph Cluster[K3s cluster]
+        Manager[manager — control-plane]
+        W1[worker01]
+        W2[worker02]
+        Manager --- W1
+        Manager --- W2
+        subgraph App[Application workloads]
+            Gateway[gateway-service]
+            Session[session-service]
+            Hotel[hotel-service]
+            Booking[booking-service]
+            Payment[payment-service]
+            Loyalty[loyalty-service]
+            Report[report-service]
+            Gateway --> Session & Hotel & Booking & Payment & Loyalty & Report
+            DB[(PostgreSQL)]
+            MQ[RabbitMQ]
+            PV[(Local PV / PVC)]
+            DB --- PV
+        end
+        subgraph Monitoring[Monitoring]
+            Prometheus --> Grafana
+        end
+    end
+    Ingress -->|/api/v1/gateway| Gateway
+    Ingress -->|/api/v1/auth| Session
+    PV -. local storage .-> W1
+    Prometheus -. cluster metrics .-> W1 & W2 & Manager
+```
 
-## Chapter II
+Схема логическая: микросервисы используют PostgreSQL и RabbitMQ, а их размещение по нодам определяется Kubernetes. PostgreSQL использует локальное хранилище на `worker01`. Ingress и cert-manager работают внутри кластера.
 
-The result of the work must be a report with detailed descriptions and screenshots of the implementation of each point. Prepare the report as a Markdown file in the `src` directory named `REPORT.MD`.
+| Нода | IP-адрес | vCPU | RAM |
+| --- | --- | ---: | ---: |
+| manager (control-plane) | 192.168.56.10 | 2 | 2 ГБ |
+| worker01 | 192.168.56.11 | 2 | 2 ГБ |
+| worker02 | 192.168.56.12 | 1 | 1 ГБ |
 
-## Part 1. Deploying your own k3s cluster
+## Запуск проекта
 
-### Task 
+### 1. Подготовка окружения
 
-1. Obtain a set of virtual machines for the cluster.
+Необходимы VirtualBox, Vagrant, kubectl, Helm и доступ к интернету для загрузки образов. Виртуальные машины требуют суммарно 5 ГБ RAM без учёта хостовой системы; для полного стека с мониторингом может потребоваться увеличить ресурсы.
 
-2. Install k3s on all three machines. During installation, do not use the standard Ingress Controller by adding the flag `--disable=traefik`.
+```bash
+git clone https://github.com/Shanteve/DO11_AdvK8s.git
+cd DO11_AdvK8s/src
+vagrant up
+```
 
-3. Connect the nodes to the cluster using the `k3s server` command and the `-token` and `--server` flags for the worker and master nodes, respectively. Once k3s is installed, the environment variable `NODE_TOKEN` can be used.
+На каждой виртуальной машине отключить swap (`sudo swapoff -a`).
 
-4. Install the Ingress Controller Nginx instead of the default one. You can use the official nginx-based ingress controller manifest file available on GitHub.
+### 2. Развёртывание K3s
 
-5. Get a domain name and configure the `cert-manager` utility inside the cluster. This should generate a wildcard certificate for the domain.
+На `manager`:
 
-6. Create an Ingress resource for your personal domain, and configure it to use the Nginx Ingress Controller and the obtained certificate.
+```bash
+vagrant ssh manager
+curl -sfL https://get.k3s.io | sh -s - server \
+  --disable=traefik --node-ip=192.168.56.10 \
+  --flannel-iface=eth1 --tls-san=192.168.56.10
+sudo cat /var/lib/rancher/k3s/server/node-token
+exit
+```
 
-7. Create a Persistent Volume (PV) for the PostgreSQL database in the manifest from the tenth project.
+На каждой worker-ноде (`vagrant ssh worker01` и `vagrant ssh worker02`) выполнить, подставив её IP и токен менеджера:
 
-8. Run the application described in the manifest.
+```bash
+curl -sfL https://get.k3s.io | K3S_URL=https://192.168.56.10:6443 \
+  K3S_TOKEN='<NODE_TOKEN>' sh -s - agent \
+  --node-ip='<WORKER_IP>' --flannel-iface=eth1
+```
 
-9. Run Postman functional tests to ensure that the application is working properly.
+Скопировать kubeconfig на хост, не перезаписывая существующую конфигурацию kubectl:
 
-10. Install and run the Prometheus Operator to collect metrics in the system. Include the result of the `kubectl get pods -n monitoring` command in the report.
+```bash
+mkdir -p ~/.kube
+vagrant ssh manager -c 'sudo cat /etc/rancher/k3s/k3s.yaml' > ~/.kube/do11-config
+chmod 600 ~/.kube/do11-config
+# В ~/.kube/do11-config заменить 127.0.0.1 на 192.168.56.10
+export KUBECONFIG="$HOME/.kube/do11-config"
+kubectl get nodes -o wide
+```
+
+Имя приватного интерфейса при необходимости проверить командой `ip -br addr`.
+
+### 3. Установка Ingress Controller и cert-manager
+
+```bash
+helm install nginx-ingress oci://ghcr.io/nginx/charts/nginx-ingress \
+  -n nginx-ingress --create-namespace
+
+helm repo add jetstack https://charts.jetstack.io
+helm repo update
+helm install cert-manager jetstack/cert-manager \
+  -n cert-manager --create-namespace --set crds.enabled=true --wait
+```
+
+### 4. Развёртывание приложения
+
+Подготовить каталог локального PV на `worker01`:
+
+```bash
+vagrant ssh worker01 -c 'sudo mkdir -p /var/lib/rancher/k3s/storage/my_postgresql'
+```
+
+Проверить настройки `manifests/00-configmap.yaml` и `manifests/01-secret.yaml`, заменить пароли и ключи перед использованием вне учебного стенда.
+
+```bash
+kubectl apply -f manifests/
+kubectl apply -f new_manifests/00-selfsigned-issuer.yml
+kubectl apply -f new_manifests/01-selfsigned-certificate.yml
+kubectl apply -f new_manifests/02-ingress.yml
+kubectl get pods,svc,ingress,pv,pvc,certificate
+```
+
+Манифесты используют готовые образы `shanteve/*:1.0`. Если образы недоступны, их необходимо собрать из `services/`, опубликовать в доступном registry и обновить ссылки в манифестах.
+
+### 5. Мониторинг и проверка
+
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+  -n monitoring --create-namespace
+kubectl get pods -n monitoring
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+```
+
+Grafana доступна по адресу `http://localhost:3000` после запуска port-forward.
+
+Для проверки API узнать адрес Ingress (`kubectl get svc -n nginx-ingress`), сопоставить его с `shanteve.com` в локальном `/etc/hosts` и импортировать `application_tests.postman_collection.json` в Postman. Использовать HTTPS и пути `/api/v1/gateway` и `/api/v1/auth`. Сертификат самоподписанный: его необходимо добавить в доверенные либо отключить проверку сертификатов только для учебного тестирования.
+
+Подробности и скриншоты каждого этапа приведены в [отчёте](src/report.md). Команды выше — инструкция для ручного воспроизведения стенда, а не автоматический provisioner.
+
+## Результат
+
+Развёрнут учебный многоузловой Kubernetes-кластер с микросервисным приложением, HTTPS-доступом, постоянным хранилищем и мониторингом. Кластер использует одну control-plane-ноду и не обеспечивает отказоустойчивость управляющего слоя.
