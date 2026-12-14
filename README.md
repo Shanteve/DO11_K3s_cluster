@@ -32,44 +32,6 @@ src/
 └── report.md                           # Отчёт о выполнении проекта
 ```
 
-## Архитектура
-
-```mermaid
-flowchart TD
-    Client[Client / Postman] -->|HTTPS| Ingress[F5 NGINX Ingress Controller]
-    CM[cert-manager] -. TLS .-> Ingress
-    subgraph Cluster[K3s cluster]
-        Manager[manager — control-plane]
-        W1[worker01]
-        W2[worker02]
-        Manager --- W1
-        Manager --- W2
-        subgraph App[Application workloads]
-            Gateway[gateway-service]
-            Session[session-service]
-            Hotel[hotel-service]
-            Booking[booking-service]
-            Payment[payment-service]
-            Loyalty[loyalty-service]
-            Report[report-service]
-            Gateway --> Session & Hotel & Booking & Payment & Loyalty & Report
-            DB[(PostgreSQL)]
-            MQ[RabbitMQ]
-            PV[(Local PV / PVC)]
-            DB --- PV
-        end
-        subgraph Monitoring[Monitoring]
-            Prometheus --> Grafana
-        end
-    end
-    Ingress -->|/api/v1/gateway| Gateway
-    Ingress -->|/api/v1/auth| Session
-    PV -. local storage .-> W1
-    Prometheus -. cluster metrics .-> W1 & W2 & Manager
-```
-
-Схема логическая: микросервисы используют PostgreSQL и RabbitMQ, а их размещение по нодам определяется Kubernetes. PostgreSQL использует локальное хранилище на `worker01`. Ingress и cert-manager работают внутри кластера.
-
 | Нода | IP-адрес | vCPU | RAM |
 | --- | --- | ---: | ---: |
 | manager (control-plane) | 192.168.56.10 | 2 | 2 ГБ |
